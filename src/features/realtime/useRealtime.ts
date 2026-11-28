@@ -15,7 +15,13 @@ import {
 import { WS_URL } from '../../config';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { chatApi } from '../../api/chatApi';
-import { setInitialPresence, setUserPresence } from '../presence/presenceSlice';
+import {
+  setInitialPresence,
+  setUserPresence,
+  setInitialNotes,
+  setUserNote,
+  removeUserNote,
+} from '../presence/presenceSlice';
 import { logout } from '../session/sessionSlice';
 import type { Message } from '../../types/chat';
 import { webrtcService } from '../../services/webrtcService';
@@ -361,6 +367,23 @@ export function useRealtime() {
               );
             } else if (data.type === 'INITIAL_PRESENCE' && Array.isArray((data as any).online_user_ids)) {
               dispatch(setInitialPresence((data as any).online_user_ids));
+            } else if (data.type === 'INITIAL_NOTES' && Array.isArray((data as any).notes)) {
+              dispatch(setInitialNotes((data as any).notes));
+            } else if (data.type === 'USER_NOTE_BROADCAST') {
+              const noteData = data as any;
+              if (!noteData.note || (noteData.expires_at && Date.now() >= noteData.expires_at)) {
+                dispatch(removeUserNote({ userId: noteData.user_id }));
+              } else {
+                dispatch(
+                  setUserNote({
+                    userId: noteData.user_id,
+                    displayName: noteData.display_name,
+                    note: noteData.note,
+                    createdAt: noteData.created_at || Date.now(),
+                    expiresAt: noteData.expires_at || Date.now() + 60 * 1000,
+                  })
+                );
+              }
             } else if (data.type === 'USER_PRESENCE') {
               const p = data as any;
               dispatch(setUserPresence({ userId: p.user_id, isOnline: !!p.is_online, lastSeen: p.last_seen }));

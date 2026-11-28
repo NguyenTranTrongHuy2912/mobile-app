@@ -347,6 +347,7 @@ export default function ChatRoomScreen() {
   // Trạng thái hoạt động: Chỉ hiển thị chính xác cho người dùng ĐÃ KẾT BẠN
   const isFriend = otherUserId ? friends.some((f) => f.userId === otherUserId) : false;
   const isOtherOnline = otherUserId && isFriend ? !!onlineUserIds[otherUserId] : false;
+  const otherNote = useAppSelector((s) => (otherUserId ? s.presence.userNotes[otherUserId]?.note : undefined));
   const headerTitle = currentRoom?.name || 'Chat';
   const otherFriend = otherUserId
     ? friends.find(
@@ -548,7 +549,11 @@ export default function ChatRoomScreen() {
                     ...(isOtherOnline ? styles.headerActiveText : null),
                   }}
                 >
-                  {isOtherOnline ? 'Đang hoạt động' : 'Hoạt động gần đây'}
+                  {otherNote
+                    ? `💭 "${otherNote}" • ${isOtherOnline ? 'Đang hoạt động' : 'Hoạt động gần đây'}`
+                    : isOtherOnline
+                    ? 'Đang hoạt động'
+                    : 'Hoạt động gần đây'}
                 </Text>
               ) : null
             ) : currentRoom?.members.length ? (
@@ -601,7 +606,7 @@ export default function ChatRoomScreen() {
         </View>
       ),
     });
-  }, [navigation, headerTitle, isDirect, isFriend, isOtherOnline, currentRoom?.members.length, C, styles]);
+  }, [navigation, headerTitle, isDirect, isFriend, isOtherOnline, otherNote, currentRoom?.members.length, C, styles]);
 
   // Cuộn thông minh: chỉ tự cuộn xuống cuối khi vào phòng lần đầu hoặc có tin mới ở cuối
   useEffect(() => {

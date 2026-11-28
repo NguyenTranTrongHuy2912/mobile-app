@@ -9,7 +9,12 @@ import {
   useGetFriendsQuery,
   useGetRoomsQuery,
 } from '../api/chatApi';
-import { useAppSelector } from '../store/hooks';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import {
+  clearExpiredNotes,
+  setUserNote as setReduxUserNote,
+  removeUserNote as removeReduxUserNote,
+} from '../features/presence/presenceSlice';
 import { useScreenColors, type ScreenColors } from '../features/theme/useScreenColors';
 import { ActiveBadge } from '../components/ActiveBadge';
 import FloatingAiButton from '../components/FloatingAiButton';
@@ -158,12 +163,13 @@ export default function RoomListScreen() {
     }
     setDebouncedQuery(searchInputText);
   };
+  const dispatch = useAppDispatch();
+  const reduxUserNotes = useAppSelector((s) => s.presence.userNotes);
   const [refreshing, setRefreshing] = useState(false);
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [userNote, setUserNote] = useState('');
-  const [friendsNotes, setFriendsNotes] = useState<Record<string, ThoughtNoteData>>({});
 
-  // Tải ghi chú suy nghĩ đã lưu (kiểm tra hạn 24 giờ tự động hết hạn)
+  // Tải ghi chú suy nghĩ đã lưu (kiểm tra hạn 1 phút để test tự động biến mất)
   useEffect(() => {
     if (myId) {
       AsyncStorage.getItem(`@user_thought_note_${myId}`).then((saved) => {
@@ -172,27 +178,50 @@ export default function RoomListScreen() {
             const parsed: ThoughtNoteData = JSON.parse(saved);
             if (parsed.expiresAt && Date.now() < parsed.expiresAt) {
               setUserNote(parsed.text);
+              dispatch(
+                setReduxUserNote({
+                  userId: myId,
+                  displayName: myName,
+                  note: parsed.text,
+                  createdAt: parsed.createdAt,
+                  expiresAt: parsed.expiresAt,
+                })
+              );
             } else {
-              // Ghi chú đã quá 24h -> biến mất
+              // Ghi chú đã hết hạn -> tự động xóa
               setUserNote('');
               AsyncStorage.removeItem(`@user_thought_note_${myId}`);
+              dispatch(removeReduxUserNote({ userId: myId }));
             }
           } catch {
             setUserNote(saved);
           }
         }
       });
-      // Tải ghi chú của bạn bè đã lưu trong cache
-      AsyncStorage.getItem(`@friends_thought_notes_${myId}`).then((saved) => {
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved);
-            setFriendsNotes(parsed);
-          } catch {}
-        }
-      });
     }
-  }, [myId]);
+  }, [myId, myName, dispatch]);
+
+  // Vòng lặp định kỳ mỗi 1 giây dọn dẹp ghi chú đã hết hạn (1 phút) realtime
+  useEffect(() => {
+    const timer = setInterval(() => {
+      dispatch(clearExpiredNotes());
+      if (myId) {
+        AsyncStorage.getItem(`@user_thought_note_${myId}`).then((saved) => {
+          if (saved) {
+            try {
+              const parsed: ThoughtNoteData = JSON.parse(saved);
+              if (parsed.expiresAt && Date.now() >= parsed.expiresAt) {
+                setUserNote('');
+                AsyncStorage.removeItem(`@user_thought_note_${myId}`);
+                dispatch(removeReduxUserNote({ userId: myId }));
+              }
+            } catch {}
+          }
+        });
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [dispatch, myId]);
 
   const handleSaveNote = async (newNote: string) => {
     const trimmed = newNote.trim();
@@ -200,26 +229,46 @@ export default function RoomListScreen() {
       setUserNote('');
       if (myId) {
         await AsyncStorage.removeItem(`@user_thought_note_${myId}`);
+        dispatch(removeReduxUserNote({ userId: myId }));
+        // Phát tín hiệu xóa ghi chú realtime tới bạn bè
+        sendCallSignal({
+          type: 'USER_NOTE_BROADCAST',
+          user_id: myId,
+          display_name: myName,
+          note: '',
+          expires_at: 0,
+        });
       }
       return;
     }
     const now = Date.now();
+    // Hết hạn sau đúng 1 phút (60 giây) để dễ test theo yêu cầu của bạn
+    const expiresAt = now + 60 * 1000;
     const noteData: ThoughtNoteData = {
       text: trimmed,
       createdAt: now,
-      expiresAt: now + 24 * 60 * 60 * 1000, // Đúng 24 tiếng
+      expiresAt,
     };
     setUserNote(trimmed);
     if (myId) {
       await AsyncStorage.setItem(`@user_thought_note_${myId}`, JSON.stringify(noteData));
-      // Phát tín hiệu chia sẻ ghi chú tới tất cả bạn bè kết nối qua WebSocket
+      dispatch(
+        setReduxUserNote({
+          userId: myId,
+          displayName: myName,
+          note: trimmed,
+          createdAt: now,
+          expiresAt,
+        })
+      );
+      // Phát tín hiệu chia sẻ ghi chú realtime tới tất cả bạn bè kết nối qua WebSocket
       sendCallSignal({
         type: 'USER_NOTE_BROADCAST',
         user_id: myId,
         display_name: myName,
         note: trimmed,
         created_at: now,
-        expires_at: noteData.expiresAt,
+        expires_at: expiresAt,
       });
     }
   };
@@ -258,10 +307,16 @@ export default function RoomListScreen() {
     return map;
   }, [friends]);
 
-  // Danh sách bạn bè đang online (Active Friends Bar)
-  const onlineFriends = useMemo(() => {
-    return friends.filter((f) => !!onlineUserIds[f.userId]);
-  }, [friends, onlineUserIds]);
+  // Danh sách bạn bè trên thanh Active Bar (bạn bè đang online HOẶC có ghi chú suy nghĩ còn hạn)
+  const activeFriends = useMemo(() => {
+    const now = Date.now();
+    return friends.filter((f) => {
+      const isOnline = !!onlineUserIds[f.userId];
+      const note = reduxUserNotes[f.userId];
+      const hasActiveNote = !!(note?.note && (!note.expiresAt || note.expiresAt > now));
+      return isOnline || hasActiveNote;
+    });
+  }, [friends, onlineUserIds, reduxUserNotes]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -346,7 +401,7 @@ export default function RoomListScreen() {
             {/* Bong bóng suy nghĩ nổi trên avatar */}
             <View style={styles.thoughtBadge}>
               <Text style={styles.thoughtBadgeText} numberOfLines={1}>
-                {userNote ? userNote : 'Ghi chú'}
+                {userNote || reduxUserNotes[myId]?.note || 'Ghi chú'}
               </Text>
             </View>
             <View style={styles.thoughtTailDot} />
@@ -363,15 +418,14 @@ export default function RoomListScreen() {
           </Text>
         </View>
 
-        {/* Danh sách bạn bè Online */}
-        {onlineFriends.map((f) => {
+        {/* Danh sách bạn bè Online & Có ghi chú suy nghĩ */}
+        {activeFriends.map((f) => {
           const shortName = f.displayName.trim().split(' ').slice(-1)[0] || f.displayName;
-          const friendNote = friendsNotes[f.userId];
+          const friendNote = reduxUserNotes[f.userId];
           const hasFriendNote =
             friendNote &&
-            friendNote.expiresAt &&
-            Date.now() < friendNote.expiresAt &&
-            !!friendNote.text;
+            friendNote.note &&
+            (!friendNote.expiresAt || Date.now() < friendNote.expiresAt);
 
           return (
             <View
@@ -384,7 +438,7 @@ export default function RoomListScreen() {
                   <>
                     <View style={styles.thoughtBadge}>
                       <Text style={styles.thoughtBadgeText} numberOfLines={1}>
-                        {friendNote.text}
+                        {friendNote.note}
                       </Text>
                     </View>
                     <View style={styles.thoughtTailDot} />
@@ -396,7 +450,7 @@ export default function RoomListScreen() {
                   avatarUrl={f.avatarUrl}
                   styles={styles}
                 />
-                <ActiveBadge size={15} style={styles.activeBadgePos} />
+                {onlineUserIds[f.userId] && <ActiveBadge size={15} style={styles.activeBadgePos} />}
               </View>
               <Text style={styles.activeName} numberOfLines={1}>
                 {shortName}

@@ -171,7 +171,7 @@ export default function UserNoteModal({
           {/* Ghi chú thông báo phía dưới & Xóa ghi chú */}
           <View style={styles.footerNoteWrap}>
             <RNText style={styles.footerNoteText}>
-              Chỉ những người đã kết bạn mới có thể xem ghi chú của bạn trong 24 giờ.
+              Ghi chú sẽ hiển thị realtime cho bạn bè và tự biến mất sau 1 phút (chế độ kiểm tra nhanh).
             </RNText>
             {currentNote ? (
               <ScalePressable
