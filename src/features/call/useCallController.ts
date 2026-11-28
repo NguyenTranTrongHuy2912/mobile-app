@@ -94,10 +94,13 @@ export function useCallController() {
         setAudioModeAsync({
           allowsRecording: true,
           playsInSilentMode: true,
+          shouldPlayInBackground: true,
+          interruptionMode: 'doNotMix',
+          shouldRouteThroughEarpiece: !call.isSpeakerOn,
         }).catch(() => {});
       } catch {}
     }
-  }, [call.status, isVideo]);
+  }, [call.status, isVideo, call.isSpeakerOn]);
 
   // 2. Timer đếm giây cuộc gọi khi CONNECTED
   useEffect(() => {
@@ -248,11 +251,15 @@ export function useCallController() {
   };
 
   const handleToggleSpeaker = () => {
+    const nextSpeaker = !call.isSpeakerOn;
     dispatch(toggleSpeaker());
     try {
       setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,
+        shouldPlayInBackground: true,
+        interruptionMode: 'doNotMix',
+        shouldRouteThroughEarpiece: !nextSpeaker,
       }).catch(() => {});
     } catch {}
   };

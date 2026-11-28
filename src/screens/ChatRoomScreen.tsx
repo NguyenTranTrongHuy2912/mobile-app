@@ -57,7 +57,7 @@ import {
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { clearDraft, setDraft } from '../features/chat/chatSlice';
 import { startOutgoingCall } from '../features/call/callSlice';
-import { sendCallSignal } from '../features/call/callSignalEmitter';
+import { isCallWebSocketConnected, sendCallSignal } from '../features/call/callSignalEmitter';
 import { webrtcService } from '../services/webrtcService';
 import { newId } from '../utils/newId';
 import { useSendImage, type PickedImage } from '../features/chat/useSendImage';
@@ -710,6 +710,13 @@ export default function ChatRoomScreen() {
   const myAvatar = useAppSelector((s) => s.session.avatarUrl);
 
   const handleStartCall = async (type: 'audio' | 'video') => {
+    if (!isCallWebSocketConnected()) {
+      Alert.alert(
+        'Đang kết nối lại',
+        'Ứng dụng đang kết nối tới máy chủ thời gian thực. Vui lòng chờ vài giây rồi thử lại.'
+      );
+      return;
+    }
     if (Platform.OS === 'android') {
       try {
         const perms: any[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];

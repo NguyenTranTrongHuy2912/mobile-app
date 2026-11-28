@@ -45,6 +45,7 @@ export function buildJitsiRoomUrl(params: {
   const configParams = [
     `userInfo.displayName="${encodeURIComponent(params.participantName)}"`,
     'config.prejoinConfig.enabled=false',
+    'config.skipPrejoin=true',
     'config.prejoinPageEnabled=false',
     'config.requireDisplayName=false',
     `config.startAudioOnly=${!params.isVideo ? 'true' : 'false'}`,
@@ -82,13 +83,26 @@ export const INJECTED_CALL_SCRIPT = `
 
     // 2. Tự động vượt qua màn hình chờ prejoin / join meeting
     function autoJoin() {
+      try {
+        if (window.APP && window.APP.conference && typeof window.APP.conference.joinRoom === 'function') {
+          window.APP.conference.joinRoom();
+          return true;
+        }
+      } catch (e) {}
+
       var selectors = [
         '[data-testid="prejoin.joinMeeting"]',
-        'button[aria-label="Join meeting"]',
-        'button[aria-label="Tham gia cuộc họp"]',
+        'button[aria-label*="Join"]',
+        'button[aria-label*="join"]',
+        'button[aria-label*="Tham gia"]',
+        'button[aria-label*="tham gia"]',
         '.action-btn.primary',
+        '.action-btn',
         'button.join-button',
-        'div[role="button"][aria-label*="Join"]'
+        '[data-testid*="join"]',
+        'div[role="button"][aria-label*="Join"]',
+        'div[role="button"][aria-label*="join"]',
+        'div[role="button"][aria-label*="Tham gia"]'
       ];
       for (var i = 0; i < selectors.length; i++) {
         var el = document.querySelector(selectors[i]);
@@ -97,10 +111,10 @@ export const INJECTED_CALL_SCRIPT = `
           return true;
         }
       }
-      var allBtns = document.querySelectorAll('button, div[role="button"]');
+      var allBtns = document.querySelectorAll('button, div[role="button"], a');
       for (var j = 0; j < allBtns.length; j++) {
         var txt = (allBtns[j].textContent || allBtns[j].innerText || '').trim().toLowerCase();
-        if (txt === 'join meeting' || txt === 'join' || txt === 'tham gia') {
+        if (txt.indexOf('join') !== -1 || txt.indexOf('tham gia') !== -1) {
           allBtns[j].click();
           return true;
         }

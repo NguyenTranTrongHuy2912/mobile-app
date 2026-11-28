@@ -11,6 +11,15 @@ export function registerCallWebSocketProvider(provider: WebSocketProvider) {
   getActiveWebSocket = provider;
 }
 
+export function isCallWebSocketConnected(): boolean {
+  try {
+    const ws = getActiveWebSocket();
+    return !!ws && ws.readyState === WebSocket.OPEN;
+  } catch {
+    return false;
+  }
+}
+
 export function sendCallSignal(data: Record<string, any>): boolean {
   try {
     const ws = getActiveWebSocket();
