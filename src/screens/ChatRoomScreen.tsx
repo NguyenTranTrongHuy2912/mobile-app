@@ -741,6 +741,7 @@ export default function ChatRoomScreen() {
           roomId,
           receiverId: otherMember.userId,
           receiverName: otherMember.displayName,
+          receiverAvatar: otherMember.avatarUrl,
           callerId: userId,
           callerName: myDisplayName,
           callerAvatar: myAvatar,

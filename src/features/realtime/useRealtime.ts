@@ -366,7 +366,24 @@ export function useRealtime() {
               dispatch(setUserPresence({ userId: p.user_id, isOnline: !!p.is_online, lastSeen: p.last_seen }));
             } else if (data.type === 'CALL_OFFER') {
               const offer = data as any;
-              Vibration.vibrate([500, 1000, 500, 1000], true);
+              try {
+                Vibration.vibrate([500, 1000, 500, 1000], true);
+              } catch (vibErr) {
+                console.warn('[Realtime] Vibration error:', vibErr);
+              }
+
+              try {
+                const callTypeName = offer.call_type === 'video' ? 'video' : 'thoại';
+                const callerTitle = offer.is_group ? (offer.group_name || 'Cuộc gọi nhóm') : (offer.caller_name || 'Người dùng');
+                showLocalNotification(
+                  `📞 Cuộc gọi ${callTypeName} đến`,
+                  `${callerTitle} đang gọi điện cho bạn...`,
+                  { callId: offer.call_id, roomId: offer.room_id }
+                );
+              } catch (notifErr) {
+                console.warn('[Realtime] Call notification error:', notifErr);
+              }
+
               dispatch(
                 receiveIncomingCall({
                   callId: offer.call_id,

@@ -113,8 +113,14 @@ export const callSlice = createSlice({
         participants?: CallParticipant[];
       }>,
     ) => {
-      // Nếu đã trong cuộc gọi khác thì không đè
-      if (state.status !== 'IDLE') return;
+      // Chỉ từ chối nếu đang trong một cuộc gọi đang hoạt động khác
+      if (
+        state.status === 'CALLING' ||
+        state.status === 'INCOMING' ||
+        state.status === 'CONNECTED'
+      ) {
+        return;
+      }
 
       state.status = 'INCOMING';
       state.callId = action.payload.callId;
