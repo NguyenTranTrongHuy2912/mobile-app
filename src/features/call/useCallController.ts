@@ -59,26 +59,32 @@ export function useCallController() {
   }, [call.roomId, myParticipantName, isVideo, call.isMuted, call.isVideoOff]);
 
   // Thao tác cúp máy / hủy cuộc gọi
-  const handleEndCall = (reason = 'ended') => {
+  const handleEndCall = (explicitReason?: string) => {
     Vibration.cancel();
     webrtcService.endAll();
+    const finalReason =
+      explicitReason ||
+      (isCalling ? 'canceled' : isIncoming ? 'declined' : 'ended');
     const otherUserId = isCaller ? call.receiverId : call.callerId;
     sendCallSignal({
       type: 'CALL_HANGUP',
       call_id: call.callId,
       target_id: otherUserId,
+      receiver_id: otherUserId,
       room_id: call.roomId,
       call_type: call.callType,
       duration_seconds: call.durationSeconds,
-      reason,
+      reason: finalReason,
     });
     dispatch(
       setCallEnded({
         reason:
-          reason === 'timeout'
+          finalReason === 'timeout'
             ? 'Người nhận không trả lời'
-            : reason === 'declined'
+            : finalReason === 'declined'
             ? 'Cuộc gọi bị từ chối'
+            : finalReason === 'canceled'
+            ? 'Đã hủy cuộc gọi'
             : 'Cuộc gọi đã kết thúc',
       })
     );

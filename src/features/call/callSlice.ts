@@ -180,6 +180,11 @@ export const callSlice = createSlice({
     },
 
     setCallEnded: (state, action: PayloadAction<{ reason?: string }>) => {
+      // Chỉ hiển thị modal kết thúc nếu trước đó đang có cuộc gọi thật sự (CALLING, INCOMING, CONNECTED)
+      // Tránh việc máy đang rảnh (IDLE) nhận nhầm tín hiệu HANGUP làm bật giao diện kết thúc cuộc gọi
+      if (state.status === 'IDLE') {
+        return;
+      }
       state.status = 'ENDED';
       state.endReason = action.payload.reason || 'Cuộc gọi đã kết thúc';
     },

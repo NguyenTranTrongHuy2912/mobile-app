@@ -191,6 +191,7 @@ class WebRTCManager {
         call_id: callId,
         room_id: roomId,
         receiver_id: peerId,
+        target_id: peerId,
         call_type: callType,
         sdp: offer,
         ...extra,
