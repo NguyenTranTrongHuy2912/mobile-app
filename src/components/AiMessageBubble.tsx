@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { Pressable, StyleSheet, Text as RNText } from 'react-native';
 import { Text, View, XStack, YStack } from 'tamagui';
 
@@ -16,6 +17,7 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
+    Clipboard.setStringAsync(code.trim()).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -52,7 +54,7 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
 /**
  * Phân tích và định dạng văn bản Markdown cơ bản (In đậm **, Khối mã ```, Gạch đầu dòng •)
  */
-function FormattedAiContent({ text }: { text: string }) {
+export function FormattedAiContent({ text }: { text: string }) {
   // Tách các khối mã nguồn ```language ... ```
   const codeBlockRegex = /```([a-zA-Z0-9_\-\+]*)\n([\s\S]*?)```/g;
   const parts: React.ReactNode[] = [];

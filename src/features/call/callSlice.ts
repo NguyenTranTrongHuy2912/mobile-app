@@ -32,6 +32,7 @@ export interface CallState {
   isFrontCamera: boolean;
   durationSeconds: number;
   endReason?: string;
+  offerSdp?: any;
 }
 
 const initialState: CallState = {
@@ -75,6 +76,7 @@ export const callSlice = createSlice({
         isGroup?: boolean;
         groupName?: string;
         participants?: CallParticipant[];
+        offerSdp?: any;
       }>,
     ) => {
       state.status = 'CALLING';
@@ -96,6 +98,7 @@ export const callSlice = createSlice({
       state.isFrontCamera = true;
       state.durationSeconds = 0;
       state.endReason = undefined;
+      state.offerSdp = action.payload.offerSdp;
     },
 
     receiveIncomingCall: (
@@ -111,6 +114,7 @@ export const callSlice = createSlice({
         isGroup?: boolean;
         groupName?: string;
         participants?: CallParticipant[];
+        offerSdp?: any;
       }>,
     ) => {
       // Chỉ từ chối nếu đang trong một cuộc gọi đang hoạt động khác
@@ -139,6 +143,7 @@ export const callSlice = createSlice({
       state.isFrontCamera = true;
       state.durationSeconds = 0;
       state.endReason = undefined;
+      state.offerSdp = action.payload.offerSdp;
     },
 
     addParticipant: (state, action: PayloadAction<CallParticipant>) => {

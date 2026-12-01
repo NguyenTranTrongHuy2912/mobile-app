@@ -220,7 +220,9 @@ class WebRTCManager {
     if (!session || !session.pc) return;
 
     try {
-      await session.pc.setRemoteDescription(offerSdp);
+      if (offerSdp) {
+        await session.pc.setRemoteDescription(offerSdp);
+      }
       const answer = await session.pc.createAnswer();
       await session.pc.setLocalDescription(answer);
 

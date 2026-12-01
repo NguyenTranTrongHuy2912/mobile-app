@@ -122,13 +122,13 @@ export default function AiAssistantScreen() {
     }, 100);
 
     try {
-      // Chuẩn bị ngữ cảnh Multi-turn (lấy 6 câu gần nhất)
+      // Chuẩn bị ngữ cảnh Multi-turn (lấy 6 câu gần nhất, bỏ qua câu lỗi & giới hạn độ dài an toàn)
       const historyContext = messages
-        .filter((m) => m.id !== 'ai-welcome')
+        .filter((m) => m.id !== 'ai-welcome' && !m.id.startsWith('ai-err-'))
         .slice(-6)
         .map((m) => ({
           role: m.isAi ? 'model' : 'user',
-          content: m.content,
+          content: m.content.slice(0, 3500),
         }));
 
       const res = await askAi({ prompt, history: historyContext }).unwrap();

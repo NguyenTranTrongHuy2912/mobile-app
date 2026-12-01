@@ -24,9 +24,25 @@ export function CallWebViewEngine({
   isGroup,
   isConnected,
 }: CallWebViewEngineProps) {
-  if (!isConnected || Platform.OS === 'web') return null;
+  if (!isConnected) return null;
 
   const isFullVideoVisible = isVideo && !isVideoOff && !isGroup;
+
+  if (Platform.OS === 'web') {
+    return (
+      <View
+        style={isFullVideoVisible ? styles.videoContainer : styles.audioContainer}
+        pointerEvents={isFullVideoVisible ? 'auto' : 'none'}
+      >
+        <iframe
+          src={jitsiUrl}
+          allow="camera; microphone; fullscreen; display-capture; autoplay"
+          style={{ width: '100%', height: '100%', border: 'none', backgroundColor: '#0F141C' }}
+          title="HQ Chat Call"
+        />
+      </View>
+    );
+  }
 
   return (
     <View
@@ -40,12 +56,20 @@ export function CallWebViewEngine({
         mediaPlaybackRequiresUserAction={false}
         javaScriptEnabled={true}
         domStorageEnabled={true}
+        thirdPartyCookiesEnabled={true}
+        sharedCookiesEnabled={true}
+        mixedContentMode="compatibility"
+        setSupportMultipleWindows={false}
         originWhitelist={['*']}
         userAgent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         androidHardwareAccelerationDisabled={false}
+        androidLayerType="hardware"
         mediaCapturePermissionGrantType="grant"
         onPermissionRequest={(event: any) => {
           event.grant(event.resources);
+        }}
+        onError={(syntheticEvent) => {
+          console.warn('[CallWebView] Load error:', syntheticEvent.nativeEvent?.description);
         }}
         injectedJavaScript={INJECTED_CALL_SCRIPT}
         onShouldStartLoadWithRequest={(request) => {
@@ -80,8 +104,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    width: 1,
-    height: 1,
+    width: 320,
+    height: 240,
     zIndex: 0,
     opacity: 0.01,
   },

@@ -56,7 +56,10 @@ export function buildJitsiRoomUrl(params: {
     'config.enableInsecureRoomNameCompletion=true',
     'config.enableWelcomePage=false',
     'config.toolbarButtons=[]',
-    'config.p2p.enabled=true',
+    'config.p2p.enabled=false',
+    'config.disableAP=false',
+    'config.disableAEC=false',
+    'config.disableNS=false',
     'config.resolution=720',
     'interfaceConfig.TOOLBAR_BUTTONS=[]',
     'interfaceConfig.SETTINGS_SECTIONS=[]',
@@ -125,7 +128,8 @@ export const INJECTED_CALL_SCRIPT = `
     var joinInterval = setInterval(autoJoin, 300);
     setTimeout(function() { clearInterval(joinInterval); }, 20000);
 
-    // 3. Liên tục đảm bảo tất cả luồng audio/video được phát và không bị mute
+    // 3. Liên tục đảm bảo tất cả luồng audio/video từ đối phương được phát (không can thiệp khi user tự tắt mic)
+    var audioInitialized = false;
     function ensureMediaPlaying() {
       var mediaEls = document.querySelectorAll('audio, video');
       for (var k = 0; k < mediaEls.length; k++) {
@@ -138,11 +142,12 @@ export const INJECTED_CALL_SCRIPT = `
           m.play().catch(function() {});
         }
       }
-      if (window.APP && window.APP.conference) {
+      if (!audioInitialized && window.APP && window.APP.conference) {
         try {
           if (window.APP.conference.isLocalAudioMuted && window.APP.conference.isLocalAudioMuted()) {
             window.APP.conference.muteAudio(false);
           }
+          audioInitialized = true;
         } catch(e) {}
       }
     }
@@ -155,7 +160,7 @@ export const INJECTED_CALL_SCRIPT = `
       .chrome-extension-banner, .deep-linking-mobile, .mobile-browser, 
       .filmstrip__videos, [data-testid="filmstrip.toolbar"],
       .toolbox-content, .toolbox-row, .context-menu, .notice, .banner,
-      .prejoin-dialog-btn, .prejoin-second-row, [data-testid="prejoin.screen"] header,
+      [data-testid="prejoin.screen"] header,
       .invite-more-container, .modal-dialog-form, .reactions-menu,
       .filmstrip, #filmstripWrapper, .subject, .videocontainer__toolbar {
         display: none !important;

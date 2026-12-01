@@ -418,6 +418,7 @@ export function useRealtime() {
                   callType: offer.call_type || 'audio',
                   isGroup: !!offer.is_group,
                   groupName: offer.group_name,
+                  offerSdp: offer.sdp,
                 })
               );
             } else if (data.type === 'CALL_ANSWER') {

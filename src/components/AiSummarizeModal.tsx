@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet } from 'rea
 import { Text, View } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { useScreenColors, type ScreenColors } from '../features/theme/useScreenColors';
+import { FormattedAiContent } from './AiMessageBubble';
 import ScalePressable from './ScalePressable';
 
 interface AiSummarizeModalProps {
@@ -79,12 +80,12 @@ export default function AiSummarizeModal({
                       color={colors.success}
                       style={{ marginRight: 4 }}
                     />
-                    <Text style={styles.badgeModelText}>Google Gemini 1.5</Text>
+                    <Text style={styles.badgeModelText}>HQ AI · Gemini 2.5</Text>
                   </View>
                 </View>
 
                 <View style={styles.summaryBox}>
-                  <Text style={styles.summaryText}>{summary}</Text>
+                  <FormattedAiContent text={summary} />
                 </View>
               </View>
             )}

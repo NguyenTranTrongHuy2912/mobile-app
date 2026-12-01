@@ -47,16 +47,16 @@ export function useCallController() {
   const displayAvatar = isCaller ? call.receiverAvatar : call.callerAvatar;
   const myParticipantName = (isCaller ? call.callerName : call.receiverName) || 'Thành viên';
 
-  // URL WebRTC nhúng trong WebView
+  // URL WebRTC nhúng trong WebView (KHÔNG phụ thuộc isMuted/isVideoOff để tránh reload lại phòng Jitsi giữa cuộc gọi)
   const jitsiEmbeddedUrl = useMemo(() => {
     return buildJitsiRoomUrl({
       roomId: call.roomId,
       participantName: myParticipantName,
       isVideo,
-      isMuted: call.isMuted,
-      isVideoOff: call.isVideoOff,
+      isMuted: false,
+      isVideoOff: !isVideo,
     });
-  }, [call.roomId, myParticipantName, isVideo, call.isMuted, call.isVideoOff]);
+  }, [call.callId, call.roomId, myParticipantName, isVideo]);
 
   // Thao tác cúp máy / hủy cuộc gọi
   const handleEndCall = (explicitReason?: string) => {
@@ -98,11 +98,21 @@ export function useCallController() {
     if (call.status === 'CONNECTED') {
       try {
         setAudioModeAsync({
-          allowsRecording: true,
+          allowsRecording: false,
           playsInSilentMode: true,
           shouldPlayInBackground: true,
-          interruptionMode: 'doNotMix',
+          interruptionMode: 'mixWithOthers',
           shouldRouteThroughEarpiece: !call.isSpeakerOn,
+        }).catch(() => {});
+      } catch {}
+    } else if (call.status === 'ENDED' || call.status === 'IDLE') {
+      try {
+        setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: false,
+          shouldPlayInBackground: false,
+          interruptionMode: 'mixWithOthers',
+          shouldRouteThroughEarpiece: false,
         }).catch(() => {});
       } catch {}
     }
@@ -191,7 +201,7 @@ export function useCallController() {
     Vibration.cancel();
     dispatch(acceptCall());
     if (call.callerId && call.callId) {
-      webrtcService.handleOffer(call.callerId, call.callId, call.callType, null, {
+      webrtcService.handleOffer(call.callerId, call.callId, call.callType, call.offerSdp || null, {
         accepted: true,
       });
     }
@@ -261,10 +271,10 @@ export function useCallController() {
     dispatch(toggleSpeaker());
     try {
       setAudioModeAsync({
-        allowsRecording: true,
+        allowsRecording: false,
         playsInSilentMode: true,
         shouldPlayInBackground: true,
-        interruptionMode: 'doNotMix',
+        interruptionMode: 'mixWithOthers',
         shouldRouteThroughEarpiece: !nextSpeaker,
       }).catch(() => {});
     } catch {}
