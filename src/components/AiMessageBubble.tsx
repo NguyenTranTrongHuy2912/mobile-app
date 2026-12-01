@@ -54,7 +54,13 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
 /**
  * Phân tích và định dạng văn bản Markdown cơ bản (In đậm **, Khối mã ```, Gạch đầu dòng •)
  */
-export function FormattedAiContent({ text }: { text: string }) {
+export function FormattedAiContent({
+  text,
+  textColor = '#050505',
+}: {
+  text: string;
+  textColor?: string;
+}) {
   // Tách các khối mã nguồn ```language ... ```
   const codeBlockRegex = /```([a-zA-Z0-9_\-\+]*)\n([\s\S]*?)```/g;
   const parts: React.ReactNode[] = [];
@@ -64,7 +70,7 @@ export function FormattedAiContent({ text }: { text: string }) {
   while ((match = codeBlockRegex.exec(text)) !== null) {
     const textBefore = text.slice(lastIndex, match.index);
     if (textBefore) {
-      parts.push(renderTextWithFormatting(textBefore, `text-${lastIndex}`));
+      parts.push(renderTextWithFormatting(textBefore, `text-${lastIndex}`, textColor));
     }
     const lang = match[1] || '';
     const code = match[2] || '';
@@ -74,53 +80,94 @@ export function FormattedAiContent({ text }: { text: string }) {
 
   const remainingText = text.slice(lastIndex);
   if (remainingText) {
-    parts.push(renderTextWithFormatting(remainingText, `text-end-${lastIndex}`));
+    parts.push(renderTextWithFormatting(remainingText, `text-end-${lastIndex}`, textColor));
   }
 
   return <YStack style={{ gap: 6 }}>{parts}</YStack>;
 }
 
-function renderTextWithFormatting(raw: string, keyPrefix: string): React.ReactNode {
+function renderInlineFormatted(line: string, textColor: string, baseStyle: object): React.ReactNode[] {
+  // Hỗ trợ **bold**, `code`, và *italic* (không ăn vào dấu * đơn lẻ)
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
+  const lineParts: React.ReactNode[] = [];
+  let curIdx = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = tokenRegex.exec(line)) !== null) {
+    if (m.index > curIdx) {
+      lineParts.push(
+        <RNText key={`plain-${curIdx}`} style={[baseStyle, { color: textColor }]}>
+          {line.slice(curIdx, m.index)}
+        </RNText>
+      );
+    }
+    const token = m[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      lineParts.push(
+        <RNText key={`bold-${m.index}`} style={[styles.boldText, { color: textColor }]}>
+          {token.slice(2, -2)}
+        </RNText>
+      );
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      lineParts.push(
+        <RNText key={`code-${m.index}`} style={styles.inlineCode}>
+          {token.slice(1, -1)}
+        </RNText>
+      );
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      lineParts.push(
+        <RNText key={`italic-${m.index}`} style={[baseStyle, { color: textColor, fontStyle: 'italic' }]}>
+          {token.slice(1, -1)}
+        </RNText>
+      );
+    }
+    curIdx = m.index + token.length;
+  }
+
+  if (curIdx < line.length) {
+    lineParts.push(
+      <RNText key={`plain-end-${curIdx}`} style={[baseStyle, { color: textColor }]}>
+        {line.slice(curIdx)}
+      </RNText>
+    );
+  }
+  return lineParts;
+}
+
+function renderTextWithFormatting(raw: string, keyPrefix: string, textColor: string): React.ReactNode {
   const lines = raw.split('\n');
   return (
     <YStack key={keyPrefix} style={{ gap: 4 }}>
       {lines.map((line, lIdx) => {
-        if (!line.trim()) {
+        const trimmed = line.trim();
+        if (!trimmed) {
           return <View key={`${keyPrefix}-blank-${lIdx}`} style={{ height: 4 }} />;
         }
-
-        // Tách chuỗi in đậm dạng **in đậm**
-        const boldRegex = /\*\*(.*?)\*\*/g;
-        const lineParts: React.ReactNode[] = [];
-        let curIdx = 0;
-        let m: RegExpExecArray | null;
-
-        while ((m = boldRegex.exec(line)) !== null) {
-          if (m.index > curIdx) {
-            lineParts.push(
-              <RNText key={`normal-${curIdx}`} style={styles.normalText}>
-                {line.slice(curIdx, m.index)}
-              </RNText>
-            );
-          }
-          lineParts.push(
-            <RNText key={`bold-${m.index}`} style={styles.boldText}>
-              {m[1]}
-            </RNText>
-          );
-          curIdx = m.index + m[0].length;
+        if (/^-{3,}$/.test(trimmed)) {
+          return <View key={`${keyPrefix}-hr-${lIdx}`} style={styles.dividerLine} />;
         }
-        if (curIdx < line.length) {
-          lineParts.push(
-            <RNText key={`normal-end-${curIdx}`} style={styles.normalText}>
-              {line.slice(curIdx)}
+
+        const headingMatch = trimmed.match(/^#{1,4}\s+(.*)$/);
+        if (headingMatch) {
+          return (
+            <RNText
+              key={`${keyPrefix}-h-${lIdx}`}
+              selectable
+              style={[styles.headingText, { color: textColor }]}
+            >
+              {renderInlineFormatted(headingMatch[1], textColor, styles.headingText)}
             </RNText>
           );
         }
 
+        const normalizedLine = line.replace(/^(\s*)[*-]\s+/, '$1• ');
         return (
-          <RNText key={`${keyPrefix}-line-${lIdx}`} selectable style={styles.lineWrapper}>
-            {lineParts}
+          <RNText
+            key={`${keyPrefix}-line-${lIdx}`}
+            selectable
+            style={[styles.lineWrapper, { color: textColor }]}
+          >
+            {renderInlineFormatted(normalizedLine, textColor, styles.normalText)}
           </RNText>
         );
       })}
@@ -230,6 +277,26 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: '#050505',
+  },
+  headingText: {
+    fontSize: 15.5,
+    lineHeight: 22,
+    fontWeight: '700',
+    marginTop: 4,
+    marginBottom: 2,
+    color: '#050505',
+  },
+  inlineCode: {
+    fontFamily: 'monospace',
+    fontSize: 13.5,
+    backgroundColor: 'rgba(15, 23, 42, 0.08)',
+    color: '#0F172A',
+    paddingHorizontal: 4,
+  },
+  dividerLine: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(15, 23, 42, 0.14)',
+    marginVertical: 4,
   },
   codeContainer: {
     backgroundColor: '#1E1E2E',

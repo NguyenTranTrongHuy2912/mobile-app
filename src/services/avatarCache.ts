@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { API_URL } from '../config';
+import { useAppSelector } from '../store/hooks';
 
 const ASYNC_STORAGE_KEY = '@app_user_avatar_cache';
 
@@ -133,9 +134,9 @@ class AvatarCacheManager {
   /**
    * Kích hoạt truy vấn tìm kiếm ngầm (chỉ gọi trong useEffect)
    */
-  public triggerBackgroundResolve(userId?: string | null, name?: string | null, token?: string): void {
+  public triggerBackgroundResolve(userId?: string | null, name?: string | null, token?: string | null): void {
     const query = name?.trim() || userId?.trim();
-    if (!query || query.length < 2) return;
+    if (!token || !query || query.length < 2) return;
     if (this.pendingFetches.has(query)) return;
 
     this.pendingFetches.add(query);
@@ -180,6 +181,7 @@ export function useAvatar(
   name?: string | null,
   fallbackUrl?: string | null
 ): string | undefined {
+  const token = useAppSelector((s) => s.session.token);
   const [avatar, setAvatar] = useState<string | undefined>(() =>
     avatarCache.get(userId, name, fallbackUrl)
   );
@@ -187,10 +189,10 @@ export function useAvatar(
   useEffect(() => {
     if (fallbackUrl && typeof fallbackUrl === 'string' && fallbackUrl.trim()) {
       avatarCache.register(userId, name, fallbackUrl);
-    } else {
-      avatarCache.triggerBackgroundResolve(userId, name);
+    } else if (token) {
+      avatarCache.triggerBackgroundResolve(userId, name, token);
     }
-  }, [userId, name, fallbackUrl]);
+  }, [userId, name, fallbackUrl, token]);
 
   useEffect(() => {
     const cur = avatarCache.get(userId, name, fallbackUrl);

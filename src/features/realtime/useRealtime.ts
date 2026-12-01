@@ -1,5 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { AppState, Vibration } from 'react-native';
+import { AppState, Platform, Vibration } from 'react-native';
+
+const safeVibrateStart = () => {
+  if (Platform.OS !== 'web') {
+    try { Vibration.vibrate([500, 1000, 500, 1000], true); } catch {}
+  }
+};
+const safeVibrateStop = () => {
+  if (Platform.OS !== 'web') {
+    try { Vibration.cancel(); } catch {}
+  }
+};
 import {
   receiveIncomingCall,
   callConnected,
@@ -77,7 +88,7 @@ export function useRealtime() {
         wsRef.current = null;
       }
       // Đăng xuất: dừng rung chuông, đóng cuộc gọi đang dở (giải phóng mic/cam) và xóa thông báo của tài khoản cũ
-      Vibration.cancel();
+      safeVibrateStop();
       webrtcService.endAll();
       Notifications.dismissAllNotificationsAsync().catch(() => {});
       return;
@@ -389,11 +400,7 @@ export function useRealtime() {
               dispatch(setUserPresence({ userId: p.user_id, isOnline: !!p.is_online, lastSeen: p.last_seen }));
             } else if (data.type === 'CALL_OFFER') {
               const offer = data as any;
-              try {
-                Vibration.vibrate([500, 1000, 500, 1000], true);
-              } catch (vibErr) {
-                console.warn('[Realtime] Vibration error:', vibErr);
-              }
+              safeVibrateStart();
 
               try {
                 const callTypeName = offer.call_type === 'video' ? 'video' : 'thoại';
@@ -424,7 +431,7 @@ export function useRealtime() {
             } else if (data.type === 'CALL_ANSWER') {
               const ans = data as any;
               if (ans.accepted) {
-                Vibration.cancel();
+                safeVibrateStop();
                 dispatch(callConnected());
                 if (ans.sdp) {
                   webrtcService.handleAnswer(ans.responder_id || ans.caller_id, ans.sdp);
@@ -436,17 +443,17 @@ export function useRealtime() {
                 webrtcService.handleIceCandidate(cand.sender_id, cand.candidate);
               }
             } else if (data.type === 'CALL_HANGUP') {
-              Vibration.cancel();
+              safeVibrateStop();
               webrtcService.endAll();
               const hang = data as any;
               dispatch(setCallEnded({ reason: hang.message || 'Cuộc gọi đã kết thúc' }));
             } else if (data.type === 'CALL_UNAVAILABLE') {
-              Vibration.cancel();
+              safeVibrateStop();
               webrtcService.endAll();
               const un = data as any;
               dispatch(setCallEnded({ reason: un.message || 'Người dùng hiện không trực tuyến' }));
             } else if (data.type === 'CALL_BUSY') {
-              Vibration.cancel();
+              safeVibrateStop();
               webrtcService.endAll();
               const b = data as any;
               dispatch(setCallEnded({ reason: b.message || 'Người dùng đang bận' }));

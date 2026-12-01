@@ -313,16 +313,21 @@ export const makeStyles = (C: ScreenColors) =>
       marginTop: 2,
     },
     // --- HQ AI In-Chat Styles ---
+    bubbleRowAi: {
+      maxWidth: '88%',
+    },
     bubbleAi: {
       backgroundColor: C.brandSoft,
       borderWidth: 1,
       borderColor: C.line,
+      borderRadius: 18,
       borderBottomLeftRadius: 4,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
     },
     textAi: {
       color: C.ink,
       fontSize: 15,
-      lineHeight: 22,
     },
     senderRow: {
       flexDirection: 'row',

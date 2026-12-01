@@ -58,12 +58,13 @@ export function useCallController() {
     });
   }, [call.callId, call.roomId, myParticipantName, isVideo]);
 
-  // Thao tác cúp máy / hủy cuộc gọi
-  const handleEndCall = (explicitReason?: string) => {
+  // Thao tác cúp máy / hủy cuộc gọi (lưu ý onPress truyền SyntheticEvent làm tham số đầu tiên nên chỉ nhận string)
+  const handleEndCall = (explicitReason?: unknown) => {
     Vibration.cancel();
     webrtcService.endAll();
+    const cleanReason = typeof explicitReason === 'string' ? explicitReason : undefined;
     const finalReason =
-      explicitReason ||
+      cleanReason ||
       (isCalling ? 'canceled' : isIncoming ? 'declined' : 'ended');
     const otherUserId = isCaller ? call.receiverId : call.callerId;
     sendCallSignal({
@@ -98,7 +99,7 @@ export function useCallController() {
     if (call.status === 'CONNECTED') {
       try {
         setAudioModeAsync({
-          allowsRecording: false,
+          allowsRecording: true,
           playsInSilentMode: true,
           shouldPlayInBackground: true,
           interruptionMode: 'mixWithOthers',
@@ -142,7 +143,7 @@ export function useCallController() {
     return () => {
       if (ringTimeout) clearTimeout(ringTimeout);
     };
-  }, [call.status]);
+  }, [call.status, call.callId]);
 
   // 4. Tự động đóng modal sau 1.5s khi ENDED
   useEffect(() => {
@@ -271,7 +272,7 @@ export function useCallController() {
     dispatch(toggleSpeaker());
     try {
       setAudioModeAsync({
-        allowsRecording: false,
+        allowsRecording: true,
         playsInSilentMode: true,
         shouldPlayInBackground: true,
         interruptionMode: 'mixWithOthers',

@@ -31,6 +31,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import AudioMessagePlayer from '../components/AudioMessagePlayer';
 import AiSummarizeModal from '../components/AiSummarizeModal';
+import { FormattedAiContent } from '../components/AiMessageBubble';
 import SemanticSearchModal from '../components/SemanticSearchModal';
 import ForwardMessageModal from '../components/ForwardMessageModal';
 import SavedMessagesModal from '../components/SavedMessagesModal';
@@ -396,7 +397,11 @@ export default function ChatRoomScreen() {
     }
     const members = currentRoom?.members ?? [];
     for (const m of members) {
-      if (m.userId !== userId && m.displayName.toLowerCase().includes(mentionQuery)) {
+      if (
+        m.userId !== userId &&
+        m.userId !== HQ_AI_BOT_ID &&
+        m.displayName.toLowerCase().includes(mentionQuery)
+      ) {
         list.push({ id: m.userId, name: m.displayName, isAi: false });
       }
     }
@@ -959,7 +964,13 @@ export default function ChatRoomScreen() {
             <Text style={styles.dateDividerText}>{dateLabel}</Text>
           </View>
         )}
-        <AnimatedMessageItem style={[styles.bubbleRow, mine ? styles.rowMine : styles.rowOther]}>
+        <AnimatedMessageItem
+          style={[
+            styles.bubbleRow,
+            mine ? styles.rowMine : styles.rowOther,
+            isHqAi && styles.bubbleRowAi,
+          ]}
+        >
           <Pressable
             onPress={() => setSelectedMsgId(isSelected ? null : item.id)}
             onLongPress={() => handleLongPress(item)}
@@ -971,7 +982,7 @@ export default function ChatRoomScreen() {
               ...(isBigEmoji ? styles.bubbleBigEmoji : null),
             }}
           >
-            {!mine && !isDirect && (
+            {(isHqAi || (!mine && !isDirect)) && (
               <View style={styles.senderRow}>
                 {isHqAi ? (
                   <View style={styles.aiBadgeAvatar}>
@@ -984,7 +995,7 @@ export default function ChatRoomScreen() {
                   />
                 )}
                 <Text style={{ ...styles.sender, ...(isHqAi ? styles.aiSenderText : null), ...(isMedia || isBigEmoji ? styles.imagePad : null) }}>
-                  {isHqAi ? 'HQ AI 🤖' : (names.get(item.senderId) ?? 'Người dùng')}
+                  {isHqAi ? 'HQ AI' : (names.get(item.senderId) ?? 'Người dùng')}
                 </Text>
               </View>
             )}
@@ -1093,24 +1104,28 @@ export default function ChatRoomScreen() {
               </View>
             ) : (
               <View>
-                <Text style={mine ? styles.textMine : isHqAi ? styles.textAi : styles.textOther}>
-                  {displayContent.split(/(@[^\s@]+)/g).map((part, i) => {
-                    if (part.startsWith('@')) {
-                      return (
-                        <Text
-                          key={i}
-                          style={{
-                            fontWeight: '700',
-                            color: mine ? '#FFE082' : C.brand,
-                          }}
-                        >
-                          {part}
-                        </Text>
-                      );
-                    }
-                    return part;
-                  })}
-                </Text>
+                {isHqAi ? (
+                  <FormattedAiContent text={displayContent} textColor={C.ink} />
+                ) : (
+                  <Text style={mine ? styles.textMine : styles.textOther}>
+                    {displayContent.split(/(@[^\s@]+)/g).map((part, i) => {
+                      if (part.startsWith('@')) {
+                        return (
+                          <Text
+                            key={i}
+                            style={{
+                              fontWeight: '700',
+                              color: mine ? '#FFE082' : C.brand,
+                            }}
+                          >
+                            {part}
+                          </Text>
+                        );
+                      }
+                      return part;
+                    })}
+                  </Text>
+                )}
 
                 {/* Bản dịch AI (nếu đã yêu cầu dịch) */}
                 {translations[item.id] && (

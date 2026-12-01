@@ -92,70 +92,37 @@ class WebRTCManager {
     peerId: string,
     isCaller: boolean,
     callType: 'audio' | 'video',
-    onRemoteStream?: (stream: any) => void
+    _onRemoteStream?: (stream: any) => void
   ): Promise<any> {
     if (this.peerConnections.has(peerId)) {
       this.closePeer(peerId);
     }
 
-    let pc: any = null;
-
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && (window as any).RTCPeerConnection) {
-      const PeerConnClass = (window as any).RTCPeerConnection;
-      pc = new PeerConnClass({
-        iceServers: DEFAULT_ICE_SERVERS,
-      });
-
-      // Lấy media thật trên trình duyệt / webview (dùng chung 1 luồng cho mọi peer)
-      const stream = await this.acquireLocalStream(callType);
-      if (stream) {
-        stream.getTracks().forEach((track: any) => pc.addTrack(track, stream));
-      }
-
-      pc.ontrack = (event: any) => {
-        const remote = event.streams && event.streams[0];
-        if (!remote) return;
-        const sess = this.peerConnections.get(peerId);
-        if (sess) sess.remoteStream = remote;
-        (onRemoteStream ?? ((s: any) => this.onRemoteStreamDefault?.(peerId, s)))(remote);
-      };
-
-      pc.onicecandidate = (event: any) => {
-        if (event.candidate) {
-          sendCallSignal({
-            type: 'ICE_CANDIDATE',
-            target_id: peerId,
-            candidate: event.candidate,
-          });
-        }
-      };
-    } else {
-      // Expo Go / Native fallback: Tạo mock peer connection an toàn để trao đổi SDP & ICE qua WebSocket
-      pc = {
-        _peerId: peerId,
-        _isCaller: isCaller,
-        localDescription: null,
-        remoteDescription: null,
-        setLocalDescription: async (desc: any) => {
-          pc.localDescription = desc;
-        },
-        setRemoteDescription: async (desc: any) => {
-          pc.remoteDescription = desc;
-        },
-        createOffer: async () => ({
-          type: 'offer',
-          sdp: `v=0\r\no=- ${Date.now()} 2 IN IP4 127.0.0.1\r\ns=HQChatWebRTC\r\nt=0 0\r\na=sendrecv\r\nm=${callType} 9 UDP/TLS/RTP/SAVPF 111\r\n`,
-        }),
-        createAnswer: async () => ({
-          type: 'answer',
-          sdp: `v=0\r\no=- ${Date.now()} 2 IN IP4 127.0.0.1\r\ns=HQChatWebRTC\r\nt=0 0\r\na=sendrecv\r\nm=${callType} 9 UDP/TLS/RTP/SAVPF 111\r\n`,
-        }),
-        addIceCandidate: async (_candidate: any) => {
-          // Ghi nhận candidate thành công
-        },
-        close: () => {},
-      };
-    }
+    // Luồng media thực tế được xử lý đồng nhất qua CallWebViewEngine (Jitsi WebRTC) trên cả Web và Mobile.
+    // Sử dụng lớp signaling nhẹ ở đây để không chiếm giữ micro trình duyệt trước khi WebView/iframe mở
+    // và tránh lỗi không tương thích SDP khi gọi chéo giữa Mobile <-> Web.
+    const pc: any = {
+      _peerId: peerId,
+      _isCaller: isCaller,
+      localDescription: null,
+      remoteDescription: null,
+      setLocalDescription: async (desc: any) => {
+        pc.localDescription = desc;
+      },
+      setRemoteDescription: async (desc: any) => {
+        pc.remoteDescription = desc;
+      },
+      createOffer: async () => ({
+        type: 'offer',
+        sdp: `v=0\r\no=- ${Date.now()} 2 IN IP4 127.0.0.1\r\ns=HQChatWebRTC\r\nt=0 0\r\na=sendrecv\r\nm=${callType} 9 UDP/TLS/RTP/SAVPF 111\r\n`,
+      }),
+      createAnswer: async () => ({
+        type: 'answer',
+        sdp: `v=0\r\no=- ${Date.now()} 2 IN IP4 127.0.0.1\r\ns=HQChatWebRTC\r\nt=0 0\r\na=sendrecv\r\nm=${callType} 9 UDP/TLS/RTP/SAVPF 111\r\n`,
+      }),
+      addIceCandidate: async (_candidate: any) => {},
+      close: () => {},
+    };
 
     const session: WebRTCSession = {
       peerId,
