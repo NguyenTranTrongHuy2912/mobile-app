@@ -13,6 +13,7 @@ import CallModal from '../src/components/call/CallModal';
 import { chatApi } from '../src/api/chatApi';
 import { useAppDispatch, useAppSelector } from '../src/store/hooks';
 import { useRealtime } from '../src/features/realtime/useRealtime';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 LogBox.ignoreLogs([
   "The action 'ROUTE_NAMES_CHANGED'",
@@ -49,11 +50,13 @@ function InnerRoot() {
       <Theme name={themeName}>
         <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
           <SafeAreaProvider>
-            <SessionBootstrap>
-              <Routes />
-              <CallModal />
-              <StatusBar style={isDark ? 'light' : 'dark'} />
-            </SessionBootstrap>
+            <KeyboardProvider>
+              <SessionBootstrap>
+                <Routes />
+                <CallModal />
+                <StatusBar style={isDark ? 'light' : 'dark'} />
+              </SessionBootstrap>
+            </KeyboardProvider>
           </SafeAreaProvider>
         </ThemeProvider>
       </Theme>
