@@ -5,7 +5,6 @@ import {
   FlatList,
   Image,
   Keyboard,
-  KeyboardAvoidingView,
   LayoutAnimation,
   Modal,
   PermissionsAndroid,
@@ -15,6 +14,8 @@ import {
   StyleSheet,
   TextInput,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { Spinner, Text, View } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -59,7 +60,6 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { clearDraft, setDraft } from '../features/chat/chatSlice';
 import { startOutgoingCall } from '../features/call/callSlice';
 import { isCallWebSocketConnected, sendCallSignal } from '../features/call/callSignalEmitter';
-import { webrtcService } from '../services/webrtcService';
 import { newId } from '../utils/newId';
 import { useSendImage, type PickedImage } from '../features/chat/useSendImage';
 import { useScreenColors, type ScreenColors } from '../features/theme/useScreenColors';
@@ -88,6 +88,7 @@ export default function ChatRoomScreen() {
   const userId = useAppSelector((s) => s.session.userId);
   const draft = useAppSelector((s) => s.chat.drafts[roomId] ?? '');
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
 
   const C = useScreenColors();
   const isDark = C.isDark;
@@ -275,10 +276,10 @@ export default function ChatRoomScreen() {
   const headerTitle = currentRoom?.name || 'Chat';
   const otherFriend = otherUserId
     ? friends.find(
-        (f) =>
-          f.userId === otherUserId ||
-          (f.displayName && headerTitle && f.displayName.trim().toLowerCase() === headerTitle.trim().toLowerCase())
-      )
+      (f) =>
+        f.userId === otherUserId ||
+        (f.displayName && headerTitle && f.displayName.trim().toLowerCase() === headerTitle.trim().toLowerCase())
+    )
     : null;
   const headerAvatarUrl = isDirect
     ? otherFriend?.avatarUrl || otherMember?.avatarUrl || currentRoom?.avatarUrl
@@ -480,8 +481,8 @@ export default function ChatRoomScreen() {
                   {otherNote
                     ? `💭 "${otherNote}" • ${isOtherOnline ? 'Đang hoạt động' : 'Hoạt động gần đây'}`
                     : isOtherOnline
-                    ? 'Đang hoạt động'
-                    : 'Hoạt động gần đây'}
+                      ? 'Đang hoạt động'
+                      : 'Hoạt động gần đây'}
                 </Text>
               ) : null
             ) : currentRoom?.members.length ? (
@@ -655,7 +656,7 @@ export default function ChatRoomScreen() {
         const perms: any[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
         if (type === 'video') perms.push(PermissionsAndroid.PERMISSIONS.CAMERA);
         await PermissionsAndroid.requestMultiple(perms);
-      } catch (e) {}
+      } catch (e) { }
     }
     if (isDirect) {
       if (!otherMember) {
@@ -668,6 +669,19 @@ export default function ChatRoomScreen() {
       }
 
       const callId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      // Chỉ gửi tín hiệu đổ chuông; hình và tiếng sẽ vào phòng LiveKit khi người kia nhận máy
+      const sent = sendCallSignal({
+        type: 'CALL_OFFER',
+        call_id: callId,
+        room_id: roomId,
+        call_type: type,
+        caller_name: myDisplayName,
+        caller_avatar: myAvatar,
+      });
+      if (!sent) {
+        Alert.alert('Không gọi được', 'Mất kết nối tới máy chủ. Vui lòng thử lại.');
+        return;
+      }
       dispatch(
         startOutgoingCall({
           callId,
@@ -682,14 +696,8 @@ export default function ChatRoomScreen() {
           isGroup: false,
         }),
       );
-      webrtcService.createPeerConnection(otherMember.userId, true, type).then(() => {
-        webrtcService.makeOffer(otherMember.userId, callId, roomId, type, {
-          caller_name: myDisplayName,
-          caller_avatar: myAvatar,
-        });
-      });
     } else {
-      // Gọi nhóm (Group Calling qua WebRTC Mesh)
+      // Gọi nhóm: một CALL_OFFER duy nhất, gateway tự mời mọi thành viên; tất cả vào chung một phòng LiveKit
       const groupMembers = (currentRoom?.members || []).filter(
         (m) => m.userId !== userId && m.userId !== HQ_AI_BOT_ID
       );
@@ -708,6 +716,18 @@ export default function ChatRoomScreen() {
         isSpeaking: false,
       }));
 
+      const sentGroup = sendCallSignal({
+        type: 'CALL_OFFER',
+        call_id: callId,
+        room_id: roomId,
+        call_type: type,
+        caller_name: myDisplayName,
+        caller_avatar: myAvatar,
+      });
+      if (!sentGroup) {
+        Alert.alert('Không gọi được', 'Mất kết nối tới máy chủ. Vui lòng thử lại.');
+        return;
+      }
       dispatch(
         startOutgoingCall({
           callId,
@@ -722,16 +742,6 @@ export default function ChatRoomScreen() {
           groupName: currentRoom?.name || 'Cuộc gọi nhóm',
           participants,
         }),
-      );
-
-      webrtcService.startGroupCall(
-        roomId,
-        callId,
-        type,
-        groupMembers,
-        userId,
-        myDisplayName,
-        currentRoom?.name || 'Cuộc gọi nhóm'
       );
     }
   };
@@ -1239,8 +1249,8 @@ export default function ChatRoomScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 52 : 0}
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
     >
       {/* Thanh thông báo tin nhắn đã ghim (Pinned Message Banner) */}
       {currentRoom?.pinnedMessage && (
@@ -1283,6 +1293,7 @@ export default function ChatRoomScreen() {
 
       <FlatList
         ref={listRef}
+        keyboardShouldPersistTaps="handled"
         data={messages}
         onContentSizeChange={handleContentSizeChange}
         onScrollBeginDrag={handleScrollBeginDrag}
